@@ -46,7 +46,8 @@ object NextAlarmNotification {
             context, 3, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = Notification.Builder(context, CHANNEL_ID)
+        val snoozing = snooze != null && next == snooze
+        val builder = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(text)
             .setContentIntent(open)
@@ -55,8 +56,18 @@ object NextAlarmNotification {
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .build()
-        nm.notify(NOTIFICATION_ID, notification)
+        if (snoozing) {
+            // Im Schlummermodus: aufklappen → „Alarm deaktivieren“ (auch auf dem Sperrbildschirm)
+            val cancelSnooze = PendingIntent.getBroadcast(
+                context, 4,
+                Intent(context, NotificationActionReceiver::class.java)
+                    .setAction(NotificationActionReceiver.ACTION_CANCEL_SNOOZE),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.setContentText("Schlummermodus")
+                .addAction(Notification.Action.Builder(null, "Alarm deaktivieren", cancelSnooze).build())
+        }
+        nm.notify(NOTIFICATION_ID, builder.build())
     }
 
     /** Neu berechnen, ohne den Wecker selbst neu zu stellen (z. B. nach Schlummern). */
